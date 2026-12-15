@@ -1,9 +1,9 @@
 extends Node2D
 
 #dictionary to keep track of objects in level
-var ActiveGridCoord = {}
-var ActiveGridSliding = []
-var InactiveGridCoord = {}
+var ActiveGridCoord = {} #players/boxes/things that move
+var ActiveGridSliding = [] #everything that's sliding
+var InactiveGridCoord = {} #tiles and walls
 
 #level grid, may need to be dynamic, doubles the value entered
 var ActiveGridMaxX = 12
