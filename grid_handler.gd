@@ -1,19 +1,27 @@
 extends Node2D
 
-#dictionary to keep track of objects in level
-var ActiveGridCoord = {} #players/boxes/things that move
-var ActiveGridSliding = [] #everything that's sliding
-var InactiveGridCoord = {} #tiles and walls
+#Comments with double hash instead of single are documentation comments, basically javadocs but for godot
+#For descriptions of functions, might wanna add descriptions of the parameters and what it returns in addition to what it is
 
-#level grid, may need to be dynamic, doubles the value entered
+## Dictionary of active objects (things that can move) in a level.
+var ActiveGridCoord = {} 
+## Array of active objects that are currently sliding.
+var ActiveGridSliding = [] 
+## Dictionary of inactive objects (tiles and walls).
+var InactiveGridCoord = {} 
+
+## level grid, may need to be dynamic, doubles the value entered
 var ActiveGridMaxX = 12
+## level grid, may need to be dynamic, doubles the value entered
 var ActiveGridMaxY = 5
 var ActiveLevelScale = 0.78 #<- intened for 9 x 3 grid, scale everything accordingly
 
-#semi-command pattern inputs, inputs can go to the grid, UI, or dialogue (only grid inputs can be undone)
+## semi-command pattern inputs, inputs can go to the grid, UI, or dialogue (only grid inputs can be undone)
 var InputMode = "GRIDbutcooler"
-var GameState = []#: is a list, that has lists, of dictionaries of objects' of dictionaries of states
-#order of lists are previous states, each key is the object, value is a list of metadata of the object
+## is a list, that has lists, of dictionaries of objects' dictionaries of states
+##
+## Order of lists are previous states, each key is the object, value is a list of metadata of the object
+var GameState = []
 
 #Hexagons but square internal grid cause thats easier :)
 #-2- 4 hours later, square internal grid NOT easy, square internal grid fucking HARD
@@ -200,7 +208,7 @@ func InternalposToGamepos(object,moveto,force = false):
 		object.position = Vector2(int(round(ActiveLevelScale*(X * 64))),int(round(ActiveLevelScale*(Y * 50))))
 	
 	return true
-#helper function to create undo functionality
+## helper function to create undo functionality
 func StoreState():
 	var ThisGamesState = []
 	var ThisObjectsState = {}
@@ -219,8 +227,11 @@ func StoreState():
 	
 	GameState.append(ThisGamesState) #updating list of list of dictionaries of objects' dictionaries of their metadata
 	return true
-#function called on undo (reverse Store State & Spawn Entity) (also no redoing, womp womp)
+## Function called on undo (reverse Store State & Spawn Entity) 
+##
+##(also no redoing, womp womp)
 func UndoState(): 
+	#add: undo inactive grid changes too so frozen spots aren't still frozen
 	if GameState.size() == 1:
 		return false
 	InterfaceHandler.clockTick(-1)
