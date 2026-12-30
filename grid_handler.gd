@@ -1,8 +1,41 @@
 extends Node2D
 
-#Comments with double hash instead of single are documentation comments, basically javadocs but for godot
+#Comments with double hash instead of single are documentation comments, kinda like javadocs but for godot
 #For descriptions of functions, might wanna add descriptions of the parameters and what it returns in addition to what it is
-
+## Dictionary containing dictionaries for storing level defaults.
+##
+## Each level is named with 2 numbers separated by a dash. First number is the week, second is the day. May change this later to an array of dictionaries instead if this way of level numbering gets annoying to use.
+##Level default stuff: defaultX, defaultY, levelScale, playerStartX, playerStartY, playerStartFacing, and specialTilesList
+var LevelDefaults = {
+	"0-1":{
+		"defaultX":12,
+		"defaultY":5,
+		"levelScale":0.78,
+		"playerStartX":-8,
+		"playerStartY":0,
+		"playerStartFacing":0
+		#,
+		#coordinates of walls, frozen tiles, etc. that are within the grid
+		#"specialTilesList":{
+			
+		#}
+	},
+	"0-2":{
+		"defaultX":12,
+		"defaultY":6,
+		"levelScale":0.78,
+		"playerStartX":-6,
+		"playerStartY":0,
+		"playerStartFacing":0
+		#,
+		#coordinates of walls, frozen tiles, etc. that are within the grid
+		#"specialTilesList":{
+			
+		#}
+		
+	},
+	
+}
 ## Dictionary of active objects (things that can move) in a level.
 var ActiveGridCoord = {} 
 ## Array of active objects that are currently sliding.
@@ -11,10 +44,10 @@ var ActiveGridSliding = []
 var InactiveGridCoord = {} 
 
 ## level grid, may need to be dynamic, doubles the value entered
-var ActiveGridMaxX = 12
+var ActiveGridMaxX: int = 12#test size: 12
 ## level grid, may need to be dynamic, doubles the value entered
-var ActiveGridMaxY = 5
-var ActiveLevelScale = 0.78 #<- intened for 9 x 3 grid, scale everything accordingly
+var ActiveGridMaxY: int = 5#test size: 5
+var ActiveLevelScale: float = 0.78 #test size: 0.78 <- intended for 9 x 3 grid, scale everything accordingly
 
 ## semi-command pattern inputs, inputs can go to the grid, UI, or dialogue (only grid inputs can be undone)
 var InputMode = "GRIDbutcooler"
@@ -237,7 +270,9 @@ func UndoState():
 	InterfaceHandler.clockTick(-1)
 	#remove ActiveGridCoord entries so objects dont push their ghost selves
 	for uhWhatWasThisListAgain in GameState[-1]:
+		print(uhWhatWasThisListAgain)
 		for shitDoesItReturnTheObjectsNow in uhWhatWasThisListAgain:
+			#print(shitDoesItReturnTheObjectsNow)
 			#updating external position, from internalPos function
 			var X = shitDoesItReturnTheObjectsNow.get_meta("X")
 			var Y = shitDoesItReturnTheObjectsNow.get_meta("Y")
@@ -282,7 +317,12 @@ func SpawnEntity(X,Y,LevelObject):
 	else:
 		return false
 #generating grid of level (old, doesnt use scenes, should probably get optimized haha)
-func gengrid() -> void:
+func gengrid(currentLevel) -> void:
+	#print(LevelDefaults)
+	#print(LevelDefaults[currentLevel]["defaultX"])
+	ActiveGridMaxX = LevelDefaults[currentLevel]["defaultX"]
+	ActiveGridMaxY = LevelDefaults[currentLevel]["defaultY"]
+	ActiveLevelScale = LevelDefaults[currentLevel]["levelScale"]
 	#half of them, even row
 	for ix in range(-(ActiveGridMaxX-1),ActiveGridMaxX):
 		for iy in range(-(ActiveGridMaxY-1),ActiveGridMaxY):
@@ -297,6 +337,7 @@ func gengrid() -> void:
 				ActiveGridCoord[str(ix)+","+str(iy*2)] = tile
 				tile.set_meta("X",ix)
 				tile.set_meta("Y",iy)
+				#for later when adding level kill/regen: maybe have some kind of check for if the tile at those coords is something other than "basic" in that level's defaults
 				tile.set_meta("type","wall")
 			else:
 				tile.z_index = -3
@@ -330,10 +371,12 @@ func gengrid() -> void:
 var CharacterFacing = 0
 var forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
 func _ready() -> void:
-	gengrid()
-	ActiveGridCoord[str(-8)+","+str(0)] = $Character
-	$Character.set_meta("X",-8)
-	$Character.set_meta("Y",0)
+	var testLevel = "0-1"
+	#will change this later, hardcoding start level to test
+	gengrid(testLevel)
+	ActiveGridCoord[str(LevelDefaults[testLevel]["playerStartX"])+","+str(LevelDefaults[testLevel]["playerStartY"])] = $Character
+	$Character.set_meta("X",LevelDefaults[testLevel]["playerStartX"])
+	$Character.set_meta("Y",LevelDefaults[testLevel]["playerStartY"])
 	$Character.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
 	StoreState()
 
