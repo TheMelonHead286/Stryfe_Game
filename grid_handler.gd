@@ -5,14 +5,14 @@ extends Node2D
 ## Dictionary containing dictionaries for storing level defaults.
 ##
 ## Each level is named with 2 numbers separated by a dash. First number is the week, second is the day. May change this later to an array of dictionaries, or to a Resource if that feels like a better way to do this
-##Level default stuff: defaultX, defaultY, levelScale, playerStartX, playerStartY, playerStartFacing, and specialTilesList
+##[br] Level default stuff: defaultX, defaultY, levelScale, playerStartX, playerStartY, playerStartFacing, and specialTilesList
 var LevelDefaults = {
 	"0-1":{
 		"defaultX":12,
 		"defaultY":5,
 		"levelScale":0.78,
 		"playerStartX":5,
-		"playerStartY":2,
+		"playerStartY":0,
 		"playerStartFacing":2
 		#,
 		#coordinates of walls, frozen tiles, etc. that are within the grid
@@ -56,17 +56,22 @@ var InputMode = "GRIDbutcooler"
 ## Order of lists are previous states, each key is the object, value is a list of metadata of the object
 var GameState = []
 
+##Object directions 
+##
+##RIGHT = 0, increases clockwise, NEUTRAL = 6, SPAWNED = 7
+enum Direction {RIGHT, ROWN, LOWN, LEFT, LUP, RUP, NEUTRAL, SPAWNED}
+
 #Hexagons but square internal grid cause thats easier :)
 #-2- 4 hours later, square internal grid NOT easy, square internal grid fucking HARD
 #okay now this has turned into general update things on board function, i should probably split it.....
 #wrong! i do not want to split this: undoing game states
-func InternalposToGamepos(object,moveto,force = false):
+func InternalposToGamepos(object,moveto: Direction,force = false):
 	#i swear, as you code, more and more ghosts appear. its sort of freaky
 	if object is String:
-		print(str(object)+" tried to move "+moveto)
+		print(str(object)+" tried to move " + str(Direction.keys()[moveto]))
 		return false
 	if !(is_instance_valid(object)):
-		print("ghost tried to move "+moveto)
+		print("ghost tried to move "+str(Direction.keys()[moveto]))
 		return false
 	
 	var X = object.get_meta("X")
@@ -78,7 +83,7 @@ func InternalposToGamepos(object,moveto,force = false):
 		force = true
 	
 	#update new position (if facing is RIGHT, move obj to the RIGHT)
-	if moveto == "RIGHT":
+	if moveto == Direction.RIGHT:
 		if str(X+1)+","+str(Y) not in ActiveGridCoord or ActiveGridCoord[str(X+1)+","+str(Y)] is String:
 			ActiveGridCoord.erase(str(X)+","+str(Y))
 			X += 1
@@ -89,7 +94,7 @@ func InternalposToGamepos(object,moveto,force = false):
 			else:
 				return false
 		ActiveGridCoord[str(X)+","+str(Y)] = object
-	elif moveto == "LEFT":
+	elif moveto == Direction.LEFT:
 		if str(X-1)+","+str(Y) not in ActiveGridCoord or ActiveGridCoord[str(X-1)+","+str(Y)] is String:
 			ActiveGridCoord.erase(str(X)+","+str(Y))
 			X -= 1
@@ -100,7 +105,7 @@ func InternalposToGamepos(object,moveto,force = false):
 			else:
 				return false
 		ActiveGridCoord[str(X)+","+str(Y)] = object
-	elif moveto == "LOWN":
+	elif moveto == Direction.LOWN:
 		if abs(Y) % 2 == 0:
 			if str(X-1)+","+str(Y+1) not in ActiveGridCoord or ActiveGridCoord[str(X-1)+","+str(Y+1)] is String:
 				ActiveGridCoord.erase(str(X)+","+str(Y))
@@ -124,7 +129,7 @@ func InternalposToGamepos(object,moveto,force = false):
 				else:
 					return false
 		ActiveGridCoord[str(X)+","+str(Y)] = object
-	elif moveto == "ROWN":
+	elif moveto == Direction.ROWN:
 		if abs(Y) % 2 == 1:
 			if str(X+1)+","+str(Y+1) not in ActiveGridCoord or ActiveGridCoord[str(X+1)+","+str(Y+1)] is String:
 				ActiveGridCoord.erase(str(X)+","+str(Y))
@@ -148,7 +153,7 @@ func InternalposToGamepos(object,moveto,force = false):
 				else:
 					return false
 		ActiveGridCoord[str(X)+","+str(Y)] = object
-	elif moveto == "LUP":
+	elif moveto == Direction.LUP:
 		if abs(Y) % 2 == 0:
 			if str(X-1)+","+str(Y-1) not in ActiveGridCoord or ActiveGridCoord[str(X-1)+","+str(Y-1)] is String:
 				ActiveGridCoord.erase(str(X)+","+str(Y))
@@ -172,7 +177,7 @@ func InternalposToGamepos(object,moveto,force = false):
 				else:
 					return false
 		ActiveGridCoord[str(X)+","+str(Y)] = object
-	elif moveto == "RUP":
+	elif moveto == Direction.RUP:
 		if abs(Y) % 2 == 1:
 			if str(X+1)+","+str(Y-1) not in ActiveGridCoord or ActiveGridCoord[str(X+1)+","+str(Y-1)] is String:
 				ActiveGridCoord.erase(str(X)+","+str(Y))
@@ -199,17 +204,18 @@ func InternalposToGamepos(object,moveto,force = false):
 		#but, cant really blame godot for not having that built into their system
 		#still. would have saved a lot of code.
 		ActiveGridCoord[str(X)+","+str(Y)] = object
-	elif moveto == "NEUTRAL":
+	elif moveto == Direction.NEUTRAL:
 		return true
-	elif moveto == "SPAWNED":
+	elif moveto == Direction.SPAWNED:
 		#lmao bye then
 		ActiveGridCoord.erase(str(X)+","+str(Y))
-		object.free()
+		object.queue_free() #maybe _free() was causing issues with undo?
 		#guess you could say it, moved on?
 		#....
 		return true
 	else:
 		print("moving object did not have valid facing direction")
+		#maybe also print direction it tried to face
 		return false
 	
 	#Sliding cases
@@ -223,10 +229,15 @@ func InternalposToGamepos(object,moveto,force = false):
 				InactiveGridCoord[str(X)+","+str(Y)].texture = load("res://textures/prealpha/tile_slippy.png")
 		else:
 			object.set_meta("sliding", false)
+			print("internal direction: " + str(Direction.find_key(moveto)))
+			print(object.get_meta("type") + "'s metadata: " + str(Direction.find_key(moveto)))
 			if object in ActiveGridSliding:
 				ActiveGridSliding = ActiveGridSliding.filter(func(item): return item != object)
 	if object.get_meta("sliding") == true:
-		object.set_meta("facing", moveto)
+		object.set_meta("facing", Direction.find_key(moveto))
+		print("object is sliding")
+		print("internal direction: " + str(Direction.find_key(moveto)))
+		print(object.get_meta("type") + "'s metadata: " + str(Direction.find_key(moveto)))
 		if object not in ActiveGridSliding:
 			ActiveGridSliding.append(object)
 	
@@ -255,8 +266,8 @@ func StoreState():
 					MetaLofObject[metaVal] = object.get_meta(metaVal)
 				ThisObjectsState[object] = MetaLofObject
 				ThisGamesState.append(ThisObjectsState)
-				if object.get_meta("facing") == "SPAWNED":
-					object.set_meta("facing","NEUTRAL")
+				if object.get_meta("facing") == Direction.find_key("SPAWNED"): #str(Direction.find_key("SPAWNED"))
+					object.set_meta("facing", Direction.find_key("NEUTRAL"))
 	
 	GameState.append(ThisGamesState) #updating list of list of dictionaries of objects' dictionaries of their metadata
 	return true
@@ -274,11 +285,13 @@ func UndoState():
 		for shitDoesItReturnTheObjectsNow in uhWhatWasThisListAgain:
 			#print(shitDoesItReturnTheObjectsNow)
 			#updating external position, from internalPos function
+			
 			var X = shitDoesItReturnTheObjectsNow.get_meta("X")
 			var Y = shitDoesItReturnTheObjectsNow.get_meta("Y")
 			ActiveGridCoord.erase(str(X)+","+str(Y))
-			if shitDoesItReturnTheObjectsNow.get_meta("facing") == "SPAWNED":
+			if shitDoesItReturnTheObjectsNow.get_meta("facing") == Direction.find_key("SPAWNED"):
 				shitDoesItReturnTheObjectsNow.queue_free()
+				
 	#update to previous state
 	for uhWhatWasThisListAgain in GameState[-2]:
 		for shitDoesItReturnTheObjectsNow in uhWhatWasThisListAgain:
@@ -368,8 +381,9 @@ func gengrid(currentLevel) -> void:
 				tile.set_meta("type","basic")
 			add_child(tile)
 # Called when the node enters the scene tree for the first time.
-var CharacterFacing = 0
-var forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
+#var CharacterFacing = 0
+#var forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
+var CharacterFacing = Direction.RIGHT
 func _ready() -> void:
 	var testLevel = "0-1"
 	#will change this later, hardcoding start level to test
@@ -381,21 +395,23 @@ func _ready() -> void:
 	$Character.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
 	CharacterFacing = LevelDefaults[testLevel]["playerStartFacing"] #debating changing the start facing dictionary entry to the string direction and assigning numbers based on that? or use enums
 	$Character/Arrow.rotation_degrees = CharacterFacing*60
+	$Character.set_meta("facing",Direction.find_key(CharacterFacing))
+	InternalposToGamepos($Character,CharacterFacing, true)
 	#update on board
-	if CharacterFacing == 0:
-		forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
-	elif CharacterFacing == 1:
-		forSakeOfCodeReadabilityTheCharacterIsFacing = "ROWN"
-	elif CharacterFacing == 2:
-		forSakeOfCodeReadabilityTheCharacterIsFacing = "LOWN"
-	elif CharacterFacing == 3:
-		forSakeOfCodeReadabilityTheCharacterIsFacing = "LEFT"
-	elif CharacterFacing == 4:
-		forSakeOfCodeReadabilityTheCharacterIsFacing = "LUP"
-	elif CharacterFacing == 5:
-		forSakeOfCodeReadabilityTheCharacterIsFacing = "RUP"
-	$Character.set_meta("facing",forSakeOfCodeReadabilityTheCharacterIsFacing)
-	InternalposToGamepos($Character,forSakeOfCodeReadabilityTheCharacterIsFacing, true)
+	#if CharacterFacing == 0:
+	#	forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
+	#elif CharacterFacing == 1:
+	#	forSakeOfCodeReadabilityTheCharacterIsFacing = "ROWN"
+	#elif CharacterFacing == 2:
+	#	forSakeOfCodeReadabilityTheCharacterIsFacing = "LOWN"
+	#elif CharacterFacing == 3:
+	#	forSakeOfCodeReadabilityTheCharacterIsFacing = "LEFT"
+	#elif CharacterFacing == 4:
+	#	forSakeOfCodeReadabilityTheCharacterIsFacing = "LUP"
+	#elif CharacterFacing == 5:
+	#	forSakeOfCodeReadabilityTheCharacterIsFacing = "RUP"
+	#$Character.set_meta("facing",forSakeOfCodeReadabilityTheCharacterIsFacing)
+	#InternalposToGamepos($Character,forSakeOfCodeReadabilityTheCharacterIsFacing, true)
 	StoreState()
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -440,20 +456,23 @@ func _process(delta: float) -> void:
 			#$Character/Arrow.offset.y = (sin(CharacterFacing*(3.14/3))*25)
 			$Character/Arrow.rotation_degrees = CharacterFacing*60
 		elif Input.is_action_just_pressed("FORWARD"):
-			if CharacterFacing == 0:
-				forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
-			elif CharacterFacing == 1:
-				forSakeOfCodeReadabilityTheCharacterIsFacing = "ROWN"
-			elif CharacterFacing == 2:
-				forSakeOfCodeReadabilityTheCharacterIsFacing = "LOWN"
-			elif CharacterFacing == 3:
-				forSakeOfCodeReadabilityTheCharacterIsFacing = "LEFT"
-			elif CharacterFacing == 4:
-				forSakeOfCodeReadabilityTheCharacterIsFacing = "LUP"
-			elif CharacterFacing == 5:
-				forSakeOfCodeReadabilityTheCharacterIsFacing = "RUP"
-			$Character.set_meta("facing",forSakeOfCodeReadabilityTheCharacterIsFacing)
-			InternalposToGamepos($Character,forSakeOfCodeReadabilityTheCharacterIsFacing, true)
+			
+			#if CharacterFacing == 0:
+			#	forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
+			#elif CharacterFacing == 1:
+			#	forSakeOfCodeReadabilityTheCharacterIsFacing = "ROWN"
+			#elif CharacterFacing == 2:
+			#	forSakeOfCodeReadabilityTheCharacterIsFacing = "LOWN"
+			#elif CharacterFacing == 3:
+			#	forSakeOfCodeReadabilityTheCharacterIsFacing = "LEFT"
+			#elif CharacterFacing == 4:
+			#	forSakeOfCodeReadabilityTheCharacterIsFacing = "LUP"
+			#elif CharacterFacing == 5:
+			#	forSakeOfCodeReadabilityTheCharacterIsFacing = "RUP"
+			#$Character.set_meta("facing",forSakeOfCodeReadabilityTheCharacterIsFacing)
+			#InternalposToGamepos($Character,forSakeOfCodeReadabilityTheCharacterIsFacing, true)
+			$Character.set_meta("facing",Direction.find_key(CharacterFacing))
+			InternalposToGamepos($Character,CharacterFacing, true)
 			updateTime()
 		elif Input.is_action_just_pressed("UNDO"):
 			UndoState()
@@ -463,11 +482,12 @@ func updateTime():
 	var popTicker = 0
 	ActiveGridSliding = ActiveGridSliding.filter(func(sliders): return is_instance_valid(sliders))#supposedly this is a good safeguard. thanks godot forums
 	for slider in ActiveGridSliding:
-		if slider.get_meta("facing") == "NEUTRAL":
+		#..maybe switching to an enum wasn't the best idea bc the metadata is a different type than the enum values
+		if slider.get_meta("facing") == Direction.find_key("NEUTRAL"):
 			ActiveGridSliding.pop_at(popTicker)
-		elif InternalposToGamepos(slider, slider.get_meta("facing")) == false:
+		elif InternalposToGamepos(slider, Direction[slider.get_meta("facing")]) == false:
 				slider.set_meta("sliding", false)
-				slider.set_meta("facing", "NEUTRAL")
+				slider.set_meta("facing", Direction.find_key("NEUTRAL"))
 				ActiveGridSliding.pop_at(popTicker)
 		popTicker += 1
 	InterfaceHandler.clockTick(1)
