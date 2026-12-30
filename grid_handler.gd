@@ -59,7 +59,7 @@ var GameState = []
 ##Object directions 
 ##
 ##RIGHT = 0, increases clockwise, NEUTRAL = 6, SPAWNED = 7
-enum Direction {RIGHT, ROWN, LOWN, LEFT, LUP, RUP, NEUTRAL, SPAWNED}
+enum Direction {RIGHT,ROWN,LOWN,LEFT,LUP,RUP,NEUTRAL,SPAWNED}
 
 #Hexagons but square internal grid cause thats easier :)
 #-2- 4 hours later, square internal grid NOT easy, square internal grid fucking HARD
@@ -205,11 +205,12 @@ func InternalposToGamepos(object,moveto: Direction,force = false):
 		#still. would have saved a lot of code.
 		ActiveGridCoord[str(X)+","+str(Y)] = object
 	elif moveto == Direction.NEUTRAL:
+		#print(Direction.NEUTRAL)
 		return true
 	elif moveto == Direction.SPAWNED:
 		#lmao bye then
 		ActiveGridCoord.erase(str(X)+","+str(Y))
-		object.queue_free() #maybe _free() was causing issues with undo?
+		object.queue_free()
 		#guess you could say it, moved on?
 		#....
 		return true
@@ -267,7 +268,7 @@ func StoreState():
 				ThisObjectsState[object] = MetaLofObject
 				ThisGamesState.append(ThisObjectsState)
 				if object.get_meta("facing") == Direction.find_key("SPAWNED"): #str(Direction.find_key("SPAWNED"))
-					object.set_meta("facing", Direction.find_key("NEUTRAL"))
+					object.set_meta("facing", Direction.find_key("NEUTRAL")) # Direction.keys()[7]
 	
 	GameState.append(ThisGamesState) #updating list of list of dictionaries of objects' dictionaries of their metadata
 	return true
@@ -281,7 +282,7 @@ func UndoState():
 	InterfaceHandler.clockTick(-1)
 	#remove ActiveGridCoord entries so objects dont push their ghost selves
 	for uhWhatWasThisListAgain in GameState[-1]:
-		print(uhWhatWasThisListAgain)
+		#print(uhWhatWasThisListAgain)
 		for shitDoesItReturnTheObjectsNow in uhWhatWasThisListAgain:
 			#print(shitDoesItReturnTheObjectsNow)
 			#updating external position, from internalPos function
@@ -456,7 +457,6 @@ func _process(delta: float) -> void:
 			#$Character/Arrow.offset.y = (sin(CharacterFacing*(3.14/3))*25)
 			$Character/Arrow.rotation_degrees = CharacterFacing*60
 		elif Input.is_action_just_pressed("FORWARD"):
-			
 			#if CharacterFacing == 0:
 			#	forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
 			#elif CharacterFacing == 1:
@@ -482,12 +482,15 @@ func updateTime():
 	var popTicker = 0
 	ActiveGridSliding = ActiveGridSliding.filter(func(sliders): return is_instance_valid(sliders))#supposedly this is a good safeguard. thanks godot forums
 	for slider in ActiveGridSliding:
-		#..maybe switching to an enum wasn't the best idea bc the metadata is a different type than the enum values
-		if slider.get_meta("facing") == Direction.find_key("NEUTRAL"):
+		#..maybe switching to an enum wasn't the best idea O.o
+		# good thing this has its own branch :P
+		if slider.get_meta("facing") == Direction.keys()[6]: 
 			ActiveGridSliding.pop_at(popTicker)
 		elif InternalposToGamepos(slider, Direction[slider.get_meta("facing")]) == false:
 				slider.set_meta("sliding", false)
-				slider.set_meta("facing", Direction.find_key("NEUTRAL"))
+				slider.set_meta("facing", Direction.keys()[6])
+				#print("Sliding object hit wall " + str(Direction.keys()[6])) #Direction.find_key("NEUTRAL")
+				#print(Direction.keys())
 				ActiveGridSliding.pop_at(popTicker)
 		popTicker += 1
 	InterfaceHandler.clockTick(1)
