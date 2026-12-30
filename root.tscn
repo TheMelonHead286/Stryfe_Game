@@ -23,7 +23,7 @@ script = ExtResource("2_28aoi")
 [node name="Character" type="Sprite2D" parent="LevelHandler" unique_id=760688139]
 z_index = 1
 texture_filter = 1
-position = Vector2(-400, -1)
+position = Vector2(-700, 50)
 scale = Vector2(2, 2)
 texture = ExtResource("3_l8v81")
 metadata/type = "character"

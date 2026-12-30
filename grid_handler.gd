@@ -4,16 +4,16 @@ extends Node2D
 #For descriptions of functions, might wanna add descriptions of the parameters and what it returns in addition to what it is
 ## Dictionary containing dictionaries for storing level defaults.
 ##
-## Each level is named with 2 numbers separated by a dash. First number is the week, second is the day. May change this later to an array of dictionaries instead if this way of level numbering gets annoying to use.
+## Each level is named with 2 numbers separated by a dash. First number is the week, second is the day. May change this later to an array of dictionaries, or to a Resource if that feels like a better way to do this
 ##Level default stuff: defaultX, defaultY, levelScale, playerStartX, playerStartY, playerStartFacing, and specialTilesList
 var LevelDefaults = {
 	"0-1":{
 		"defaultX":12,
 		"defaultY":5,
 		"levelScale":0.78,
-		"playerStartX":-8,
-		"playerStartY":0,
-		"playerStartFacing":0
+		"playerStartX":5,
+		"playerStartY":2,
+		"playerStartFacing":2
 		#,
 		#coordinates of walls, frozen tiles, etc. that are within the grid
 		#"specialTilesList":{
@@ -374,10 +374,28 @@ func _ready() -> void:
 	var testLevel = "0-1"
 	#will change this later, hardcoding start level to test
 	gengrid(testLevel)
+	#set player start position (may want to make this its own function so player position can be reset without removing the level handler
 	ActiveGridCoord[str(LevelDefaults[testLevel]["playerStartX"])+","+str(LevelDefaults[testLevel]["playerStartY"])] = $Character
 	$Character.set_meta("X",LevelDefaults[testLevel]["playerStartX"])
 	$Character.set_meta("Y",LevelDefaults[testLevel]["playerStartY"])
 	$Character.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
+	CharacterFacing = LevelDefaults[testLevel]["playerStartFacing"] #debating changing the start facing dictionary entry to the string direction and assigning numbers based on that? or use enums
+	$Character/Arrow.rotation_degrees = CharacterFacing*60
+	#update on board
+	if CharacterFacing == 0:
+		forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
+	elif CharacterFacing == 1:
+		forSakeOfCodeReadabilityTheCharacterIsFacing = "ROWN"
+	elif CharacterFacing == 2:
+		forSakeOfCodeReadabilityTheCharacterIsFacing = "LOWN"
+	elif CharacterFacing == 3:
+		forSakeOfCodeReadabilityTheCharacterIsFacing = "LEFT"
+	elif CharacterFacing == 4:
+		forSakeOfCodeReadabilityTheCharacterIsFacing = "LUP"
+	elif CharacterFacing == 5:
+		forSakeOfCodeReadabilityTheCharacterIsFacing = "RUP"
+	$Character.set_meta("facing",forSakeOfCodeReadabilityTheCharacterIsFacing)
+	InternalposToGamepos($Character,forSakeOfCodeReadabilityTheCharacterIsFacing, true)
 	StoreState()
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -439,6 +457,7 @@ func _process(delta: float) -> void:
 			updateTime()
 		elif Input.is_action_just_pressed("UNDO"):
 			UndoState()
+
 
 func updateTime():
 	var popTicker = 0
