@@ -3,9 +3,9 @@ extends Node2D
 #might wanna move level defaults somewhere else eventually
 ## Dictionary containing dictionaries for storing level defaults.
 ##
-## Each (real) level is named with 2 numbers separated by a dash. Testing levels might be named with words. First number is the week, second is the day. May change this later to an array of dictionaries, or to a Resource if that feels like a better way to do this
+## May change this later to an array of dictionaries, or to a Resource if that feels like a better way to do this
 ##[br] Level default stuff: defaultX, defaultY, levelScale, playerStartX, playerStartY, playerStartFacing, and specialTilesList
-var LevelDefaults = {
+const LevelDefaults = {
 	"test":{
 		"defaultX":12,
 		"defaultY":5,
@@ -41,7 +41,7 @@ var LevelDefaults = {
 		}
 	},	
 }
-## Dictionary of active objects (things that can move) in a level.
+## Dictionary of active objects (things that can move) in a level. 
 var ActiveGridCoord = {} 
 ## Array of active objects that are currently sliding.
 var ActiveGridSliding = [] 
@@ -265,7 +265,6 @@ func InternalposToGamepos(object,moveto: Direction,force = false):
 func StoreState():
 	var ThisGamesState = []
 	var ThisObjectsState = {}
-	
 	for key in ActiveGridCoord:
 		var MetaLofObject = {}
 		var object = ActiveGridCoord[key]
@@ -277,7 +276,6 @@ func StoreState():
 				ThisGamesState.append(ThisObjectsState)
 				if object.get_meta("facing") == Direction.keys()[7]: 
 					object.set_meta("facing", Direction.keys()[6]) # Direction.keys()[7]
-	
 	GameState.append(ThisGamesState) #updating list of list of dictionaries of objects' dictionaries of their metadata
 	return true
 ## Function called on undo (reverse Store State & Spawn Entity) 
@@ -474,6 +472,56 @@ func gengrid(currentLevel) -> void:
 	#			tile.set_meta("type","basic")
 	#		add_child(tile)
 
+##Clear grid and set it to the [param nextLevel]
+##
+##Returns true if grid successfully set to next level, false if [param nextLevel] is not a valid level
+func resetGrid(nextLevel):
+	#level selector will provide next level name
+	if LevelDefaults.has(nextLevel):
+		var currentDefaults = LevelDefaults[nextLevel]
+		GameState.clear() 
+		ActiveGridSliding.clear()
+		var character
+		#new level size + special tiles list
+		#simplest way to do it is probably just clearing all the grid arrays/dictionaries and readding everything, but I don't rlly wanna readd everything :P
+		#all tiles will be either active or inactive, so maybe just move tiles between grids
+		#go through inactive grid first, if the tile is supposed to be a wall in this case then move it to active grid
+		#clear sliding active grid
+		#then go through active grid, remove all non-tile objects and move tiles that are meant to be inactive into the inactive grid
+		#or maybe go through active grid first, remove all non-tile objects, and 
+		for key in ActiveGridCoord.keys():
+			print(key)
+			var tile = ActiveGridCoord[key]
+			if tile.get_meta("type") != "wall": #can stay as wall since walls are the only tiles in active
+				if tile != $Character:
+					print("removing non-tile")
+					tile.queue_free()
+				else:
+					print("saving character")
+					character = $Character
+				ActiveGridCoord.erase(key)
+			else:
+				#if within range and shouldn't be a wall move to inactive
+				if not currentDefaults["specialTilesList"].has(key):
+					print("setting tile to basic")
+					setTileType(tile,"basic")
+					InactiveGridCoord[key] = tile
+					ActiveGridCoord.erase(key)
+		
+		for key in InactiveGridCoord.keys():
+			var tile = InactiveGridCoord[key]
+			#if outside of range or should be a wall move to active (opposite of active condition)
+			if currentDefaults["specialTilesList"].has(key):
+				print("setting tile to wall")
+				setTileType(tile,"wall")
+				ActiveGridCoord[key] = tile
+				InactiveGridCoord.erase(key)
+		resetPlayer(nextLevel)
+		return true
+	else:
+		return false
+	
+
 ##Adds player (Character) to ActiveGridCoord, then sets the player position and direction to the default specified for the [param level].
 ##
 ##Returns true if [param level] is a valid level, false if not.
@@ -493,7 +541,7 @@ func resetPlayer(level: String) -> bool:
 #var forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	var testLevel = "smile"
+	var testLevel = "test"
 	#will change this later, hardcoding start level to test 
 	gengrid(testLevel)
 	$Character.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
@@ -547,6 +595,11 @@ func _process(delta: float) -> void:
 			updateTime()
 		elif Input.is_action_just_pressed("UNDO"):
 			UndoState()
+	
+	if Input.is_action_just_pressed("TESTSETGRID"):
+		print("resetting grid...")
+		print(resetGrid("smile"))
+		#print(resetPlayer("smile"))
 
 func updateTime():
 	var popTicker = 0
