@@ -1,21 +1,19 @@
 extends Node2D
 
-#Comments with double hash instead of single are documentation comments, kinda like javadocs but for godot
-#For descriptions of functions, might wanna add descriptions of the parameters and what it returns in addition to what it is
+#might wanna move level defaults somewhere else eventually
 ## Dictionary containing dictionaries for storing level defaults.
 ##
-## Each level is named with 2 numbers separated by a dash. First number is the week, second is the day. May change this later to an array of dictionaries, or to a Resource if that feels like a better way to do this
+## Each (real) level is named with 2 numbers separated by a dash. Testing levels might be named with words. First number is the week, second is the day. May change this later to an array of dictionaries, or to a Resource if that feels like a better way to do this
 ##[br] Level default stuff: defaultX, defaultY, levelScale, playerStartX, playerStartY, playerStartFacing, and specialTilesList
 var LevelDefaults = {
-	"0-1":{
+	"test":{
 		"defaultX":12,
 		"defaultY":5,
 		"levelScale":0.78,
 		"playerStartX":5,
 		"playerStartY":0,
 		"playerStartFacing":2,
-		#coordinates of walls, frozen tiles, etc. that are within the grid
-		##Coordinates must be separated by a comma, no spaces or parentheses
+		#coordinates of walls, frozen tiles, etc. that are within the grid, may add a list of crate coords later
 		"specialTilesList":{
 			#Use grid coords
 			"-3,0" : "wall",
@@ -24,18 +22,23 @@ var LevelDefaults = {
 			"0,1":"frozen"
 		}
 	},
-	"0-2":{
+	"smile":{
 		"defaultX":12,
 		"defaultY":6,
 		"levelScale":0.78,
-		"playerStartX":-6,
-		"playerStartY":0,
-		"playerStartFacing":0
-		#,
-		#coordinates of walls, frozen tiles, etc. that are within the grid
-		#"specialTilesList":{
-			
-		#}
+		"playerStartX":-9,
+		"playerStartY":-3,
+		"playerStartFacing":1,
+		"specialTilesList":{
+			"0,-1":"wall",
+			"0,1":"wall",
+			"1,2":"wall",
+			"2,2":"wall",
+			"3,2":"wall",
+			"4,-1":"wall",
+			"4,1":"wall",
+			"4,2":"wall",
+		}
 	},	
 }
 ## Dictionary of active objects (things that can move) in a level.
@@ -62,9 +65,10 @@ var GameState = []
 ##Object directions 
 ##
 ##RIGHT = 0, increases clockwise, NEUTRAL = 6, SPAWNED = 7
-enum Direction {RIGHT,ROWN,LOWN,LEFT,LUP,RUP,NEUTRAL,SPAWNED}
+enum Direction {RIGHT,ROWN,LOWN,LEFT,LUP,RUP,NEUTRAL,SPAWNED} 
 ##Direction that player character is facing
-var CharacterFacing := Direction.RIGHT #
+var CharacterFacing := Direction.RIGHT 
+
 #Hexagons but square internal grid cause thats easier :)
 #-2- 4 hours later, square internal grid NOT easy, square internal grid fucking HARD
 #okay now this has turned into general update things on board function, i should probably split it.....
@@ -210,7 +214,6 @@ func InternalposToGamepos(object,moveto: Direction,force = false):
 		#still. would have saved a lot of code.
 		ActiveGridCoord[str(X)+","+str(Y)] = object
 	elif moveto == Direction.NEUTRAL:
-		#print(Direction.NEUTRAL)
 		return true
 	elif moveto == Direction.SPAWNED:
 		#lmao bye then
@@ -240,7 +243,7 @@ func InternalposToGamepos(object,moveto: Direction,force = false):
 			if object in ActiveGridSliding:
 				ActiveGridSliding = ActiveGridSliding.filter(func(item): return item != object)
 	if object.get_meta("sliding") == true:
-		object.set_meta("facing", Direction.find_key(moveto))
+		object.set_meta("facing", Direction.keys()[moveto])
 		#print(object.get_meta("type") + " is sliding")
 		#print("internal direction: " + str(Direction.find_key(moveto)))
 		#print(object.get_meta("type") + "'s metadata: " + str(Direction.find_key(moveto)))
@@ -272,8 +275,8 @@ func StoreState():
 					MetaLofObject[metaVal] = object.get_meta(metaVal)
 				ThisObjectsState[object] = MetaLofObject
 				ThisGamesState.append(ThisObjectsState)
-				if object.get_meta("facing") == Direction.find_key("SPAWNED"): #str(Direction.find_key("SPAWNED"))
-					object.set_meta("facing", Direction.find_key("NEUTRAL")) # Direction.keys()[7]
+				if object.get_meta("facing") == Direction.keys()[7]: 
+					object.set_meta("facing", Direction.keys()[6]) # Direction.keys()[7]
 	
 	GameState.append(ThisGamesState) #updating list of list of dictionaries of objects' dictionaries of their metadata
 	return true
@@ -295,7 +298,7 @@ func UndoState():
 			var X = shitDoesItReturnTheObjectsNow.get_meta("X")
 			var Y = shitDoesItReturnTheObjectsNow.get_meta("Y")
 			ActiveGridCoord.erase(str(X)+","+str(Y))
-			if shitDoesItReturnTheObjectsNow.get_meta("facing") == Direction.find_key("SPAWNED"):
+			if shitDoesItReturnTheObjectsNow.get_meta("facing") == Direction.keys()[7]:
 				shitDoesItReturnTheObjectsNow.queue_free()
 				
 	#update to previous state
@@ -336,32 +339,55 @@ func SpawnEntity(X,Y,LevelObject):
 	else:
 		return false
 
-##Helper function for gengrid. ONLY use with gengrid.
+##Sets [param tile]'s metadata and texture based on the [param type] of tile it should be
+func setTileType(tile: Sprite2D, type):
+	tile.set_meta("type",type)
+	match type:
+		"basic":
+			tile.texture = load("res://textures/prealpha/tile.png")
+		"wall":
+			tile.texture = load("res://textures/prealpha/tile_wall.png")
+		"frozen":
+			tile.texture = load("res://textures/prealpha/tile_slippy.png")
+		_:
+			print("No texture exists for " + str(type) + ", or " + str(tile) + " isn't a tile, so it can't be assigned a new tile texture")
+
+##Helper function for gengrid for use in the loops, creates a tile and returns the created tile
 ##
-##[param tile]: Tile to change. [br]
-##[param texturePath]: Path to texture to load for the tile. Example: "res://textures/prealpha/tile_wall.png" [br]
 ##[param x]: X-coordinate to set tile's metadata and grid coords to. [br]
 ##[param y]: Y-coordinate to set tile's metadata and grid coords to (doubles grid y-coord). [br]
 ##[param type]: Type of tile to set (wall, frozen, basic, etc.). [br]
 ##[param isActiveGrid]: Puts tile in ActiveGridCoord if true, InactiveGridCoord if false. [br]
 ##[param isOdd]: Adds one to grid y-coord if true. [br]
-func setTileInfo(tile: Sprite2D, texturePath, x, y, type, isActiveGrid, isOdd):
-	tile.set_meta("X",x)
-	tile.set_meta("Y",y)
-	tile.set_meta("type",type)
-	tile.texture = load(texturePath)
+func createTile(x, y, type, isActiveGrid, isOdd) -> Sprite2D:
+	var tile = Sprite2D.new()
+	tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tile.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
+	var x2 = x*2 #x2 only exists bc tile name x is different from grid x
 	var y2 = y*2
+	var vectorX = x*64
+	var vectorY = y*100
 	if isOdd:
-		y2 += 1
+		x2 += 1
+		y2 += 1 #y2++ doesn't work :<
+		vectorX += 32 
+		vectorY += 50 
+	tile.position = Vector2(int(round(ActiveLevelScale*vectorX)), int(round(ActiveLevelScale*vectorY)))
+	tile.name = "grid, "+str(x2)+", "+str(y2)
+	tile.set_meta("X",x) 
+	tile.set_meta("Y",y2) #change back to just y if metadata being different from grid coords is important
+	setTileType(tile, type)
 	if isActiveGrid:
 		tile.z_index = -2
 		ActiveGridCoord[str(x)+","+str(y2)] = tile
 	else:
 		tile.z_index = -3
 		InactiveGridCoord[str(x)+","+str(y2)] = tile
+	return tile
 	
 #generating grid of level (old, doesnt use scenes, should probably get optimized haha)
 func gengrid(currentLevel) -> void:
+	#should probably make sure the level to be accessed is a valid one
 	ActiveGridMaxX = LevelDefaults[currentLevel]["defaultX"]
 	ActiveGridMaxY = LevelDefaults[currentLevel]["defaultY"]
 	ActiveLevelScale = LevelDefaults[currentLevel]["levelScale"]
@@ -369,83 +395,28 @@ func gengrid(currentLevel) -> void:
 	#half of them, even row
 	for ix in range(-(ActiveGridMaxX-1),ActiveGridMaxX):
 		for iy in range(-(ActiveGridMaxY-1),ActiveGridMaxY):
-			var tile = Sprite2D.new()
-			#May turn setTileInfo into a createTile function if that would make things more readable, but 7 parameters is already a lot...
-			tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			tile.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
-			tile.position = Vector2(int(round(ActiveLevelScale*ix*64)),int(round(ActiveLevelScale*iy*100)))
-			tile.name = "grid, "+str(ix*2)+", "+str(iy*2)
-			var specialTileType = LevelDefaults[currentLevel]["specialTilesList"].get(str(ix)+","+str(iy*2))
+			var specialTileType = LevelDefaults[currentLevel]["specialTilesList"].get(str(ix)+","+str(iy*2)) 
 			var isWall = (ix <= -ActiveGridMaxX+2 or iy <= -ActiveGridMaxY+2 or ix >= ActiveGridMaxX-2 or iy >= ActiveGridMaxY-2) or specialTileType == "wall"
-			#setTileInfo(tile, "res://textures/prealpha/tile.png", ix, iy, "basic", isWall, false)
-			#the tile name coordinate is different from the metadata coordinate which is different from the grid coordinate
-			#and the walls are active while basic tiles are not
+			#I think I was originally gonna use isWall for more than one thing but I think it can be put back in the if statement
 			if isWall:
-				setTileInfo(tile, "res://textures/prealpha/tile_wall.png", ix, iy, "wall", true, false)
-			elif specialTileType == "frozen":
-				#might be a bit annoying to read but hopefully it'll be faster to add new tile types later :>
-				setTileInfo(tile, "res://textures/prealpha/tile_slippy.png", ix, iy, "frozen", false, false)
+				add_child(createTile(ix, iy, "wall", true, false))
+			elif specialTileType == "frozen": #if adding more kinds of tiles, remove == "frozen" and replace the frozen in the fumction call with specialTileType
+				add_child(createTile(ix, iy, "frozen", false, false))
 			else:
-				setTileInfo(tile, "res://textures/prealpha/tile.png", ix, iy, "basic", false, false)
-			#if (ix <= -ActiveGridMaxX+2 or iy <= -ActiveGridMaxY+2 or ix >= ActiveGridMaxX-2 or iy >= ActiveGridMaxY-2) or specialTileType == "wall":
-			#	tile.z_index = -2
-			#	tile.texture = load("res://textures/prealpha/tile_wall.png")
-			#	ActiveGridCoord[str(ix)+","+str(iy*2)] = tile
-			#	tile.set_meta("X",ix)
-			#	tile.set_meta("Y",iy)
-			#	tile.set_meta("type","wall")
-			#	#print("EVEN WALL: " + str(ix) + "," + str(iy) + " (" + str(iy*2) + ")")
-			#elif specialTileType == "frozen": #adjust later for mroe than one tile type, also i might just make a "load tile" helper function bc there's a LOT of copied blocks O.o
-			#	tile.z_index = -3
-			#	tile.texture = load("res://textures/prealpha/tile_slippy.png")
-			#	InactiveGridCoord[str(ix)+","+str(iy*2)] = tile
-			#	tile.set_meta("X",ix)
-			#	tile.set_meta("Y",iy)
-			#	tile.set_meta("type","frozen")
-			#else:
-			#	tile.z_index = -3
-			#	tile.texture = load("res://textures/prealpha/tile.png")
-			#	InactiveGridCoord[str(ix)+","+str(iy*2)] = tile
-			#	tile.set_meta("X",ix)
-			#	tile.set_meta("Y",iy)
-			#	tile.set_meta("type","basic")
-				#print("EVEN FLOOR: " + str(ix) + "," + str(iy) + " (" + str(iy*2) + ")")
-			add_child(tile)
+				add_child(createTile(ix, iy, "basic", false, false))
+
 	#other half, odd row
 	for ix in range(-ActiveGridMaxX,ActiveGridMaxX):
 		for iy in range(-ActiveGridMaxY,ActiveGridMaxY):
-			var tile = Sprite2D.new()
-			tile.texture = load("res://textures/prealpha/tile.png")
-			tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			tile.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
-			tile.position = Vector2(int(round(ActiveLevelScale*((ix*64)+32))),(int(round(ActiveLevelScale*((iy*100)+50)))))
-			tile.name = "grid, "+str((ix*2)+1)+", "+str((iy*2)+1)
 			var specialTileType = LevelDefaults[currentLevel]["specialTilesList"].get(str(ix)+","+str((iy*2)+1))
 			var isWall = (ix <= -ActiveGridMaxX+1 or iy <= -ActiveGridMaxY+2 or ix >= ActiveGridMaxX-2 or iy >= ActiveGridMaxY-3) or specialTileType == "wall"
 			if isWall:
-				setTileInfo(tile, "res://textures/prealpha/tile_wall.png", ix, iy, "wall", true, true)
-			elif specialTileType == "frozen":
-				setTileInfo(tile, "res://textures/prealpha/tile_slippy.png", ix, iy, "frozen", false, true)
+				add_child(createTile(ix, iy, "wall", true, true))
+			elif specialTileType == "frozen": #if adding more kinds of tiles, remove == "frozen" and replace the frozen in the fumction call with specialTileType
+				add_child(createTile(ix, iy, "frozen", false, true))
 			else:
-				setTileInfo(tile, "res://textures/prealpha/tile.png", ix, iy, "basic", false, true)
-			#if (ix <= -ActiveGridMaxX+1 or iy <= -ActiveGridMaxY+2 or ix >= ActiveGridMaxX-2 or iy >= ActiveGridMaxY-3) or specialTileType == "wall":
-			#	tile.z_index = -2
-			#	tile.texture = load("res://textures/prealpha/tile_wall.png")
-			#	ActiveGridCoord[str(ix)+","+str((iy*2)+1)] = tile
-			#	tile.set_meta("X",ix)
-			#	tile.set_meta("Y",iy)
-			#	tile.set_meta("type","wall")
-			#	#print("ODD WALL: " + str(ix) + "," + str(iy) + " (" + str(iy*2) + ")")
-			#else:
-			#	tile.z_index = -3
-			#	tile.texture = load("res://textures/prealpha/tile.png")
-			#	InactiveGridCoord[str(ix)+","+str((iy*2)+1)] = tile
-			#	tile.set_meta("X",ix)
-			#	tile.set_meta("Y",iy)
-			#	tile.set_meta("type","basic")
-			#	#print("ODD FLOOR: " + str(ix) + "," + str(iy) + " (" + str(iy*2) + ")")
-			add_child(tile)
-			
+				add_child(createTile(ix, iy, "basic", false, true))
+				
 	#print("inactive: " + str(InactiveGridCoord.keys()))
 	#print(". . .")
 	#print("active: " + str(ActiveGridCoord.keys()))
@@ -503,22 +474,30 @@ func gengrid(currentLevel) -> void:
 	#			tile.set_meta("type","basic")
 	#		add_child(tile)
 
+##Adds player (Character) to ActiveGridCoord, then sets the player position and direction to the default specified for the [param level].
+##
+##Returns true if [param level] is a valid level, false if not.
+func resetPlayer(level: String) -> bool:
+	if LevelDefaults.has(level):
+		ActiveGridCoord[str(LevelDefaults[level]["playerStartX"])+","+str(LevelDefaults[level]["playerStartY"])] = $Character
+		$Character.set_meta("X",LevelDefaults[level]["playerStartX"])
+		$Character.set_meta("Y",LevelDefaults[level]["playerStartY"])
+		CharacterFacing = LevelDefaults[level]["playerStartFacing"] 
+		$Character/Arrow.rotation_degrees = CharacterFacing*60
+		$Character.set_meta("facing",Direction.find_key(CharacterFacing))
+		InternalposToGamepos($Character,CharacterFacing, true)
+		return true
+	return false
+
 #var CharacterFacing = 0
 #var forSakeOfCodeReadabilityTheCharacterIsFacing = "RIGHT"
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	var testLevel = "0-1"
+	var testLevel = "smile"
 	#will change this later, hardcoding start level to test 
 	gengrid(testLevel)
-	#set player start position (may want to make this its own function so player position can be reset without removing the level handler
-	ActiveGridCoord[str(LevelDefaults[testLevel]["playerStartX"])+","+str(LevelDefaults[testLevel]["playerStartY"])] = $Character
-	$Character.set_meta("X",LevelDefaults[testLevel]["playerStartX"])
-	$Character.set_meta("Y",LevelDefaults[testLevel]["playerStartY"])
 	$Character.scale = Vector2(ActiveLevelScale*2,ActiveLevelScale*2)
-	CharacterFacing = LevelDefaults[testLevel]["playerStartFacing"] 
-	$Character/Arrow.rotation_degrees = CharacterFacing*60
-	$Character.set_meta("facing",Direction.find_key(CharacterFacing))
-	InternalposToGamepos($Character,CharacterFacing, true)
+	resetPlayer(testLevel)
 	StoreState()
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
